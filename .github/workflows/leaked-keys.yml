@@ -31,8 +31,12 @@ jobs:
           persist-credentials: false
       - name: Install gitleaks 8.29.1 (checksum verified)
         run: |
-          curl -sSL -o gl.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.29.1/gitleaks_8.29.1_linux_x64.tar.gz
-          echo "e4eb209d04e20339d77122a3bdf9cd41351255cfb27ebcb75e85325e04f88924  gl.tgz" | sha256sum -c -
+          # -f: an error page fails here instead of being saved as gl.tgz; retries cover a flaky download.
+          curl -fsSL --retry 3 --retry-delay 5 -o gl.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.29.1/gitleaks_8.29.1_linux_x64.tar.gz
+          if ! echo "e4eb209d04e20339d77122a3bdf9cd41351255cfb27ebcb75e85325e04f88924  gl.tgz" | sha256sum -c -; then
+            echo "::error::gitleaks download failed its checksum: $(wc -c < gl.tgz) bytes (a short file means truncated, about the right size means a different file)"
+            exit 1
+          fi
           tar xzf gl.tgz gitleaks
       - name: Scan the new commits
         env:
